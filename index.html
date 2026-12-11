@@ -34,7 +34,7 @@
 }
 :root[data-theme="dark"] .btn.gh,:root[data-theme="dark"] th,:root[data-theme="dark"] .sr .c,
 :root[data-theme="dark"] nav button.on,:root[data-theme="dark"] .tabs button.on,:root[data-theme="dark"] .act,
-:root[data-theme="dark"] .tile .ic,:root[data-theme="dark"] .seg button.on,:root[data-theme="dark"] .back{color:var(--p2)}
+:root[data-theme="dark"] .tile .ic,:root[data-theme="dark"] .pill:not(.p-ok):not(.p-w):not(.p-bad),:root[data-theme="dark"] .seg button.on,:root[data-theme="dark"] .back{color:var(--p2)}
 :root[data-theme="dark"] .seg button.on,:root[data-theme="dark"] .chip.on{border-color:var(--p2)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -160,6 +160,60 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
 #qr-reader{width:100%;border-radius:12px;overflow:hidden}
 .lst div{padding:10px 0;border-top:1px solid var(--bd)}
 .lst div:first-child{border-top:none}
+/* home */
+.hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
+.hero>div:first-child{flex:1 1 220px}
+.hi{font-size:22px;font-weight:700}
+.qa{display:flex;gap:8px;flex-wrap:wrap}
+.qa button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 14px;cursor:pointer;
+  font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px}
+.qa button i{font-style:normal;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--pl);color:var(--p2);font-size:14px}
+.qa button:hover{border-color:var(--p2)}
+.kpi{position:relative;overflow:hidden;display:flex;gap:12px;align-items:center;padding:16px}
+.kpi .kic{flex:0 0 42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;
+  background:var(--pl);color:var(--p2)}
+.kpi.r .kic{background:var(--badb);color:var(--bad)} .kpi.w .kic{background:var(--warnb);color:var(--warn)}
+.kpi.click{cursor:pointer} .kpi.click:hover{border-color:var(--p2)}
+.hgrid{display:grid;grid-template-columns:1fr;gap:13px;align-items:start}
+.hgrid .card{margin-bottom:0}
+.hside{display:grid;gap:13px}
+.hc{padding:16px 18px}
+.ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ch h3{margin:0}
+.lnk{border:none;background:none;color:var(--p2);font-weight:700;cursor:pointer;font-size:13px;padding:4px}
+.feed .mv{display:grid;grid-template-columns:38px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--bd)}
+.feed .mv:first-child{border-top:none}
+.mv .dot{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.mv.in .dot{background:var(--okb);color:var(--ok)} .mv.out .dot{background:var(--badb);color:var(--bad)}
+.mv.mid .dot{background:var(--pl);color:var(--p2)}
+.mv .nm{font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv .rt{font-size:13px;color:var(--mut);margin-top:3px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mv .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--pl);color:var(--p2)}
+.mv .q{text-align:right}
+.mv .q b{font-size:18px;font-variant-numeric:tabular-nums}
+.mv.in .q b{color:var(--ok)} .mv.out .q b{color:var(--bad)}
+.mv .q span{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}
+.att{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd);font-size:14px}
+.att:first-child{border-top:none}
+.att .b{flex:0 0 auto;min-width:30px;height:26px;padding:0 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.att.r .b{background:var(--badb);color:var(--bad)} .att.w .b{background:var(--warnb);color:var(--warn)}
+.att.ok{color:var(--ok);font-weight:600}
+.att.click{cursor:pointer}
+.accw{margin-top:8px;padding-top:12px;border-top:1px solid var(--bd);font-size:13px;color:var(--mut)}
+.accw b{color:var(--tx)}
+.wo{padding:11px 0;border-top:1px solid var(--bd);cursor:pointer}
+.wo:first-child{border-top:none}
+.wo .t{display:flex;gap:8px;align-items:center;font-size:14px}
+.wo .t b{flex:0 0 auto} .wo .t span.c{flex:1;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:719px){
+  .qa{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
+  .qa button{flex-direction:column;padding:10px 4px;font-size:12.5px;gap:5px}
+  .hside{order:-1}
+  header .u{display:none} header button{white-space:nowrap}
+  .kpi{padding:13px;gap:10px} .kpi .kic{flex-basis:36px;height:36px;font-size:16px}
+}
+@media(min-width:960px){ .hgrid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)} }
 @media(min-width:720px){
   .mdl{align-items:center} .mdl .box{border-radius:18px}
   .kpis{grid-template-columns:repeat(4,1fr)}
@@ -207,11 +261,29 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
     <!-- HOME -->
     <section id="v-home">
       <div class="warnbox hide" id="pin-warn">You are using a default PIN that everyone knows. Tap <b>PIN</b> at the top to change it.</div>
+      <div class="hero">
+        <div>
+          <div class="hi" id="h-hi">Hello</div>
+          <div class="mut" id="h-date"></div>
+        </div>
+        <div class="qa" id="h-qa"></div>
+      </div>
       <div class="kpis" id="h-kpis"></div>
-      <div id="h-alerts"></div>
-      <div class="card">
-        <h3>Latest movements</h3>
-        <div id="h-recent" class="lst"></div>
+      <div class="hgrid">
+        <div class="card hc">
+          <div class="ch"><h3>Latest movements</h3><button class="lnk" id="h-all">See all ›</button></div>
+          <div id="h-recent" class="feed"></div>
+        </div>
+        <div class="hside">
+          <div class="card hc">
+            <div class="ch"><h3>Needs attention</h3></div>
+            <div id="h-alerts"><div class="load">Loading…</div></div>
+          </div>
+          <div class="card hc">
+            <div class="ch"><h3>Open work orders</h3><button class="lnk" id="h-wo">All orders ›</button></div>
+            <div id="h-wos"><div class="load">Loading…</div></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -569,19 +641,63 @@ var KPI_ALERT = {
   'حركات ناقصة البيانات':'movement(s) with missing data'
 };
 function kpi(label){ var k=(DATA.kpis||[]).filter(function(x){ return x.label===label; })[0]; return k?k.value:''; }
+var KPI_ICON = ['▤','⏰','🛒','⛔'], KPI_GO = ['ord','ord','stock','stock'];
+var PSEUDO = {SUPPLIER:1, PRODUCTION:1, CUSTOMER:1, ADJUSTMENT:1};
+function niceDate(s){
+  if(!s) return '';
+  if(s===today()) return 'Today';
+  var d=new Date(); d.setDate(d.getDate()-1);
+  var y=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return s===y?'Yesterday':s;
+}
 function drawHome(){
-  $('#h-kpis').innerHTML=KPI_MAIN.map(function(x){ var v=kpi(x.k);
-    return '<div class="kpi '+(n(v)>0?x.c:'')+'"><div class="n">'+esc(v===''?'—':v)+'</div><div class="l">'+x.l+'</div></div>'; }).join('');
+  var h=new Date().getHours();
+  $('#h-hi').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(ME&&ME.name?', '+ME.name:'');
+  $('#h-date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  var qa=[];
+  if(can('MOVE')){ qa.push('<button data-t="0"><i>⬇</i>Receive</button>','<button data-t="1"><i>➜</i>Issue</button>','<button data-t="2"><i>↩</i>Return</button>'); }
+  if(can('COUNT')) qa.push('<button data-g="cnt"><i>☑</i>Count</button>');
+  $('#h-qa').innerHTML=qa.join('');
+  $$('#h-qa button').forEach(function(b){ b.onclick=function(){
+    if(b.dataset.g){ go(b.dataset.g); return; }
+    closeForm(); go('rec'); openTask(Number(b.dataset.t)); }; });
+
+  $('#h-kpis').innerHTML=KPI_MAIN.map(function(x,i){ var v=kpi(x.k);
+    return '<div class="kpi click '+(n(v)>0?x.c:'')+'" data-g="'+KPI_GO[i]+'"><div class="kic">'+KPI_ICON[i]+'</div><div><div class="n">'+
+      esc(v===''?'—':v)+'</div><div class="l">'+x.l+'</div></div></div>'; }).join('');
+  $$('#h-kpis .kpi').forEach(function(el){ el.onclick=function(){ go(el.dataset.g); }; });
+
   var al=[];
-  Object.keys(KPI_ALERT).forEach(function(k){ var v=n(kpi(k)); if(v>0) al.push('<div class="alert">⚠ '+v+' '+KPI_ALERT[k]+'</div>'); });
-  if(DATA.dueCount && can('COUNT')) al.push('<div class="warnbox" style="cursor:pointer" id="h-due">☑ '+DATA.dueCount+' item(s) are due for a stock count — tap to start</div>');
-  var acc=kpi('دقة الجرد %'); if(acc) al.push('<p class="mut" style="margin:0 0 12px">Count accuracy (last 90 days): <b>'+esc(acc)+'</b></p>');
+  Object.keys(KPI_ALERT).forEach(function(k){ var v=n(kpi(k));
+    if(v>0) al.push('<div class="att r"><span class="b">'+v+'</span><span>'+esc(KPI_ALERT[k].replace(/^\w/,function(c){return c.toUpperCase();}))+'</span></div>'); });
+  if(DATA.dueCount && can('COUNT')) al.push('<div class="att w click" id="h-due"><span class="b">'+DATA.dueCount+'</span><span>Item(s) due for a stock count — tap to start</span></div>');
+  if(!al.length) al.push('<div class="att ok">✓ All clear — nothing needs you right now</div>');
+  var acc=kpi('دقة الجرد %');
+  if(acc) al.push('<div class="accw">Count accuracy, last 90 days: <b>'+esc(acc)+'</b><div class="bar"><i style="width:'+Math.min(100,n(acc))+'%"></i></div></div>');
   $('#h-alerts').innerHTML=al.join('');
   var d=$('#h-due'); if(d) d.onclick=function(){ go('cnt'); };
-  $('#h-recent').innerHTML=(DATA.recent||[]).map(function(m){
-    return '<div><b>'+esc(m.name||m.code)+'</b> <span class="mut">'+esc(m.color)+'</span><br>'+
-      '<span class="num">'+fmt(m.qty)+'</span> '+esc(m.unit)+' · '+esc(LOCN(m.from))+' → '+esc(LOCN(m.to))+
-      (m.wo?' · '+esc(m.wo):'')+(m.po?' · '+esc(m.po):'')+'<br><span class="mut">'+esc(m.date)+' · '+esc(m.by)+'</span></div>';
+
+  var open=(DATA.wos||[]).filter(function(w){ return !/completed|closed|cancel/i.test(w.status); }).slice(0,6);
+  $('#h-wos').innerHTML=open.map(function(w){
+    var late=/overdue/i.test(w.status), pct=Math.min(100,n(w.pct));
+    return '<div class="wo"><div class="t"><b>'+esc(w.id)+'</b><span class="c">'+esc(w.customer||w.productName)+'</span>'+
+      '<span class="pill '+(late?'p-bad':w.shortage?'p-w':'')+'">'+esc(late?'Late':w.shortage?'Short':w.status||'Open')+'</span></div>'+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="mut" style="margin-top:4px">'+fmt(w.received)+' of '+fmt(w.planned)+' done'+(w.due?' · due '+esc(w.due):'')+'</div></div>';
+  }).join('') || '<div class="empty">No open work orders</div>';
+  $$('#h-wos .wo').forEach(function(el){ el.onclick=function(){ go('ord'); }; });
+  $('#h-wo').onclick=function(){ go('ord'); };
+  $('#h-all').onclick=function(){ go('rep'); };
+
+  $('#h-recent').innerHTML=(DATA.recent||[]).slice(0,10).map(function(m){
+    var inn=PSEUDO[m.from]&&!PSEUDO[m.to], out=!PSEUDO[m.from]&&PSEUDO[m.to];
+    var cls=inn?'in':out?'out':'mid', sign=inn?'+':out?'−':'';
+    return '<div class="mv '+cls+'"><div class="dot">'+(inn?'↓':out?'↑':'⇄')+'</div>'+
+      '<div style="min-width:0"><div class="nm">'+esc(m.name||m.code)+(m.color?' <span class="mut">'+esc(m.color)+'</span>':'')+'</div>'+
+      '<div class="rt">'+esc(LOCN(m.from))+' → '+esc(LOCN(m.to))+
+      (m.wo?' <span class="tag">'+esc(m.wo)+'</span>':'')+(m.po?' <span class="tag">'+esc(m.po)+'</span>':'')+'</div></div>'+
+      '<div class="q"><b>'+sign+fmt(m.qty)+'</b> <span>'+esc(m.unit)+' · '+esc(niceDate(m.date))+'</span></div></div>';
   }).join('') || '<div class="empty">No movements yet</div>';
 }
 
