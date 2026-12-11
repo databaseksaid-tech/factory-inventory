@@ -563,7 +563,9 @@ var KPI_ALERT = {
   'كود صنف مش موجود':'movement(s) with an unknown item code',
   'نوع حركة مش معروف':'movement(s) with an unknown type',
   'كود قطعة بكمية ≠ 1':'piece movement(s) with quantity ≠ 1',
-  'أرصدة سالبة':'negative balance(s)'
+  'أرصدة سالبة':'negative balance(s)',
+  'كود بحروف مختلفة':'code(s) typed with different letters/case',
+  'حركات ناقصة البيانات':'movement(s) with missing data'
 };
 function kpi(label){ var k=(DATA.kpis||[]).filter(function(x){ return x.label===label; })[0]; return k?k.value:''; }
 function drawHome(){
