@@ -1105,7 +1105,7 @@ function itemForm(it){
     var locked=it && it.moves>0;
     $('#mdl-box').innerHTML='<h3>'+(it?'Edit item '+esc(it.code):'New item')+'</h3>'+
       (it?'<p class="mut" style="margin:0">'+esc(it.name)+'</p>':'')+
-      '<div class="row"><div><label>Code</label><input id="ai-code" value="'+esc(it?it.code:r.nextCode)+'" inputmode="numeric"'+(it?' disabled':'')+'></div>'+
+      '<div class="row"><div><label>Code <span class="mut">(letters, numbers, - .)</span></label><input id="ai-code" value="'+esc(it?it.code:r.nextCode)+'" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase"'+(it?' disabled':'')+'></div>'+
       '<div><label>Category</label><select id="ai-cat">'+o(r.categories,x.category)+'</select></div></div>'+
       '<label>Name <span class="mut">(only if it has no size / material — boards get their name built automatically)</span></label><input id="ai-name" value="'+esc(x.manualName||'')+'">'+
       '<div class="row"><div><label>Material</label><select id="ai-mat">'+o(r.materials,x.material)+'</select></div>'+
@@ -1122,7 +1122,7 @@ function itemForm(it){
       '<button class="btn" id="ai-go">'+(it?'Save changes':'Add item')+'</button><button class="btn gh" onclick="closeModal()">Cancel</button>';
     $('#ai-go').onclick=function(){
       var b=this; b.disabled=true;
-      var p={code:$('#ai-code').value, category:$('#ai-cat').value, manualName:$('#ai-name').value, material:$('#ai-mat').value,
+      var p={code:$('#ai-code').value.replace(/\s+/g,'').toUpperCase(), category:$('#ai-cat').value, manualName:$('#ai-name').value, material:$('#ai-mat').value,
         colorCode:$('#ai-col').value, length:$('#ai-l').value, width:$('#ai-w').value, thickness:$('#ai-t').value, facing:$('#ai-fac').value,
         faces:$('#ai-faces').value, supplier:$('#ai-sup').value, minManual:$('#ai-min').value, lot:$('#ai-lot').checked, piece:$('#ai-pc').checked};
       call(it?'apiUpdateItem':'apiAddItem', T, p)
