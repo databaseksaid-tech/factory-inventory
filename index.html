@@ -364,9 +364,20 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
           <button class="scan" data-scan="stock">Scan</button>
         </div>
         <div class="chips" id="s-loc"></div>
-        <button class="btn gh hide" id="s-add">+ Add a new item</button>
       </div>
       <div id="s-list"></div>
+    </section>
+
+    <!-- ITEMS -->
+    <section id="v-items" class="hide">
+      <div class="card">
+        <div class="inrow">
+          <input id="i-q" placeholder="Search by code, name, supplier…" autocomplete="off">
+          <button class="scan hide" id="i-add" style="padding:0 16px">+ New item</button>
+        </div>
+        <div class="chips" id="i-cat"></div>
+      </div>
+      <div id="i-list"></div>
     </section>
 
     <!-- ORDERS -->
@@ -428,6 +439,7 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
     <!-- COUNT -->
     <section id="v-cnt" class="hide">
       <div class="card">
+        <button class="back" id="c-back">‹ Back</button>
         <h3>Stock count</h3>
         <label style="margin-top:0">Location</label>
         <select id="c-loc"></select>
@@ -475,7 +487,7 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
     <button data-v="stock"><span class="ic">▤</span>Stock</button>
     <button data-v="ord"><span class="ic">☰</span>Orders</button>
     <button data-v="rep"><span class="ic">◷</span>Reports</button>
-    <button data-v="cnt" id="nav-cnt" class="hide"><span class="ic">☑</span>Count</button>
+    <button data-v="items"><span class="ic">▦</span>Items</button>
   </nav>
 </div>
 
@@ -604,11 +616,11 @@ function applyBoot(r){
   r.items.forEach(function(it){ ITEMS[it.code]=it; });
   var role={ADMIN:'Admin',STORE:'Storekeeper',VIEW:'Viewer'}[ME.role]||ME.role;
   $('#who').innerHTML=esc(ME.name)+'<br>'+role;
-  $('#nav-rec').classList.toggle('hide', !can('MOVE'));
-  $('#nav-cnt').classList.toggle('hide', !can('COUNT'));
+  $('#nav-rec').classList.toggle('hide', !can('MOVE') && !can('COUNT'));
   $('#hdr-usr').classList.toggle('hide', !can('USERS'));
   $('#pin-warn').classList.toggle('hide', !localStorage.getItem('fk2_defpin'));
-  $('#s-add').classList.toggle('hide', !can('ITEMS'));
+  $('#i-add').classList.toggle('hide', !can('ITEMS'));
+  ITEMROWS=null;
   $('#wo-new').classList.toggle('hide', !can('WO'));
   $('#po-new').classList.toggle('hide', !can('PO'));
   var real=r.locations.filter(function(l){ return l.real; }).map(function(l){ return {v:l.loc,l:LOCN(l.loc)}; });
@@ -621,11 +633,13 @@ function applyBoot(r){
 if(T) start();
 
 /* ===================== NAV ===================== */
-var VIEWS=['home','rec','stock','ord','rep','cnt','usr','pin'];
+var VIEWS=['home','rec','stock','ord','rep','cnt','items','usr','pin'];
 function go(v){
   VIEWS.forEach(function(x){ $('#v-'+x).classList.toggle('hide', x!==v); });
-  $$('nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===v); });
+  var nv=v==='cnt'?'rec':v;   // stock count lives under Record
+  $$('nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.v===nv); });
   window.scrollTo(0,0);
+  if(v==='items') loadItems();
   if(v==='rep') runReport();
   if(v==='stock') drawStock();
 }
@@ -734,10 +748,13 @@ function typeObj(name){ return (DATA.types||[]).filter(function(x){ return x.typ
 function fixOnly(t){ return t.from==='ADJUSTMENT'||t.to==='ADJUSTMENT'||(t.to==='WASTE'&&t.from!=='PRODUCTION'); }
 
 function drawTiles(){
-  $('#tiles').innerHTML=TASKS.map(function(t,i){
-    return '<div class="tile" data-t="'+i+'"><span class="ic">'+t.ic+'</span>'+t.t+'<span class="s">'+t.s+'</span></div>'; }).join('');
-  $$('#tiles .tile').forEach(function(el){ el.onclick=function(){ openTask(Number(el.dataset.t)); }; });
+  $('#tiles').innerHTML=(can('MOVE')?TASKS.map(function(t,i){
+    return '<div class="tile" data-t="'+i+'"><span class="ic">'+t.ic+'</span>'+t.t+'<span class="s">'+t.s+'</span></div>'; }).join(''):'')+
+    (can('COUNT')?'<div class="tile" data-c="1"><span class="ic">☑</span>Stock count<span class="s">Count a location, fix the difference'+
+      (DATA&&DATA.dueCount?' · <b style="color:var(--warn)">'+DATA.dueCount+' due</b>':'')+'</span></div>':'');
+  $$('#tiles .tile').forEach(function(el){ el.onclick=function(){ if(el.dataset.c){ go('cnt'); return; } openTask(Number(el.dataset.t)); }; });
 }
+$('#c-back').onclick=function(){ closeForm(); go('rec'); };
 
 var FORM = {};   // {task, type, from, to, item, po, wo}
 function openTask(i, preset){
@@ -1034,36 +1051,82 @@ function openItem(code){
   }).catch(function(){ toast('Connection problem','err'); });
 }
 
-/* add item */
-$('#s-add').onclick=function(){
+/* ===================== ITEMS ===================== */
+var ITEMROWS=null, ICAT='';
+function loadItems(force){
+  if(ITEMROWS && !force){ drawItems(); return; }
+  $('#i-list').innerHTML='<div class="load">Loading…</div>';
+  Promise.all([call('apiItems', T), BAL&&BAL.length?Promise.resolve():loadBal()]).then(function(res){
+    var r=res[0]; if(expired(r)) return; if(!r.ok){ $('#i-list').innerHTML=''; toast(r.msg,'err'); return; }
+    ITEMROWS=r.rows; drawItems();
+  }).catch(function(){ $('#i-list').innerHTML=''; toast('Connection problem','err'); });
+}
+function itemStock(code){ var s=0, any=false; (BAL||[]).forEach(function(b){ if(b.code===code && b.loc!=='WASTE'){ s+=n(b.balance); any=true; } }); return any?Math.round(s*1000)/1000:0; }
+function drawItems(){
+  if(!ITEMROWS) return;
+  var cats={}; ITEMROWS.forEach(function(x){ if(x.category) cats[x.category]=(cats[x.category]||0)+1; });
+  $('#i-cat').innerHTML=['<button class="chip'+(ICAT===''?' on':'')+'" data-c="">All ('+ITEMROWS.length+')</button>'].concat(
+    Object.keys(cats).sort().map(function(c){ return '<button class="chip'+(ICAT===c?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+' ('+cats[c]+')</button>'; })).join('');
+  $$('#i-cat .chip').forEach(function(b){ b.onclick=function(){ ICAT=b.dataset.c; drawItems(); }; });
+  var q=$('#i-q').value.trim().toLowerCase();
+  var rows=ITEMROWS.filter(function(x){
+    if(ICAT && x.category!==ICAT) return false;
+    return !q || [x.code,x.name,x.supplier,x.category,x.color].join(' ').toLowerCase().indexOf(q)>=0; });
+  var edit=can('ITEMS');
+  $('#i-list').innerHTML=rows.map(function(x){ var st=itemStock(x.code);
+    var min=x.minManual!==''?x.minManual:x.minAuto;
+    return '<div class="ocard icard" data-code="'+esc(x.code)+'"><div class="hd"><span class="pill">'+esc(x.code)+'</span><b>'+esc(x.name||x.manualName||'(no name)')+'</b>'+
+      (x.lot?'<span class="pill p-w">Lots</span>':'')+(x.piece?'<span class="pill p-w">Pieces</span>':'')+
+      '<span style="margin-left:auto" class="num">'+fmt(st)+' <span class="mut">'+esc(x.unit)+'</span></span></div>'+
+      '<div class="mut" style="margin-top:4px">'+esc([x.category, x.supplier, x.color].filter(String).join(' · '))+
+      (min!==''&&min!=null?' · minimum '+esc(min)+(x.minManual!==''?' (manual)':''):'')+' · '+x.moves+' movement(s)</div>'+
+      (edit?'<div class="bt"><button class="act" data-e="'+esc(x.code)+'">Edit</button><button class="act" data-h="'+esc(x.code)+'">History</button></div>':
+             '<div class="bt"><button class="act" data-h="'+esc(x.code)+'">History</button></div>')+'</div>';
+  }).join('') || '<div class="empty">No items match</div>';
+  $$('#i-list [data-e]').forEach(function(b){ b.onclick=function(){ itemForm(ITEMROWS.filter(function(x){ return x.code===b.dataset.e; })[0]); }; });
+  $$('#i-list [data-h]').forEach(function(b){ b.onclick=function(){ openItem(b.dataset.h); }; });
+}
+$('#i-q').oninput=function(){ drawItems(); };
+$('#i-add').onclick=function(){ itemForm(null); };
+
+/* new / edit item. Only the sheet's input columns are sent; name, colour name, unit and auto minimum are formulas. */
+function itemForm(it){
   modal('<div class="load">Loading…</div>');
   call('apiItemOptions', T).then(function(r){
     if(expired(r)) return; if(!r.ok){ closeModal(); toast(r.msg,'err'); return; }
-    var o=function(a){ return '<option value=""></option>'+a.map(function(x){ return '<option>'+esc(x)+'</option>'; }).join(''); };
-    $('#mdl-box').innerHTML='<h3>New item</h3>'+
-      '<div class="row"><div><label>Code</label><input id="ai-code" value="'+esc(r.nextCode)+'" inputmode="numeric"></div>'+
-      '<div><label>Category</label><select id="ai-cat">'+o(r.categories)+'</select></div></div>'+
-      '<label>Name <span class="mut">(only if it has no size / material — boards get their name built automatically)</span></label><input id="ai-name">'+
-      '<div class="row"><div><label>Material</label><select id="ai-mat">'+o(r.materials)+'</select></div>'+
-      '<div><label>Colour</label><select id="ai-col"><option value=""></option>'+r.colors.map(function(c){ return '<option value="'+esc(c.code)+'">'+esc(c.name+' ('+c.code+')')+'</option>'; }).join('')+'</select></div></div>'+
-      '<div class="row"><div><label>Length (cm)</label><input id="ai-l" inputmode="decimal"></div><div><label>Width (cm)</label><input id="ai-w" inputmode="decimal"></div></div>'+
-      '<div class="row"><div><label>Thickness (mm)</label><input id="ai-t" inputmode="decimal"></div><div><label>Facing</label><select id="ai-fac">'+o(r.facings)+'</select></div></div>'+
-      '<div class="row"><div><label>Faces</label><select id="ai-faces"><option></option><option>1</option><option>2</option></select></div>'+
-      '<div><label>Supplier</label><select id="ai-sup">'+o(r.suppliers)+'</select></div></div>'+
-      '<label>Minimum level <span class="mut">(leave empty = automatic)</span></label><input id="ai-min" inputmode="decimal">'+
-      '<label class="chk"><input type="checkbox" id="ai-lot"> Track lots (every movement needs a lot number)</label>'+
-      '<label class="chk"><input type="checkbox" id="ai-pc"> Track single pieces (offcuts with a label)</label>'+
-      '<button class="btn" id="ai-go">Add item</button><button class="btn gh" onclick="closeModal()">Cancel</button>';
+    var x=it||{};
+    var o=function(a,v){ var list=a.slice(); if(v && list.indexOf(v)<0) list.push(v);
+      return '<option value=""></option>'+list.map(function(s){ return '<option'+(s===v?' selected':'')+'>'+esc(s)+'</option>'; }).join(''); };
+    var locked=it && it.moves>0;
+    $('#mdl-box').innerHTML='<h3>'+(it?'Edit item '+esc(it.code):'New item')+'</h3>'+
+      (it?'<p class="mut" style="margin:0">'+esc(it.name)+'</p>':'')+
+      '<div class="row"><div><label>Code</label><input id="ai-code" value="'+esc(it?it.code:r.nextCode)+'" inputmode="numeric"'+(it?' disabled':'')+'></div>'+
+      '<div><label>Category</label><select id="ai-cat">'+o(r.categories,x.category)+'</select></div></div>'+
+      '<label>Name <span class="mut">(only if it has no size / material — boards get their name built automatically)</span></label><input id="ai-name" value="'+esc(x.manualName||'')+'">'+
+      '<div class="row"><div><label>Material</label><select id="ai-mat">'+o(r.materials,x.material)+'</select></div>'+
+      '<div><label>Colour</label><select id="ai-col"><option value=""></option>'+r.colors.map(function(c){
+        return '<option value="'+esc(c.code)+'"'+(c.code===x.colorCode?' selected':'')+'>'+esc(c.name+' ('+c.code+')')+'</option>'; }).join('')+'</select></div></div>'+
+      '<div class="row"><div><label>Length (cm)</label><input id="ai-l" inputmode="decimal" value="'+esc(x.length||'')+'"></div><div><label>Width (cm)</label><input id="ai-w" inputmode="decimal" value="'+esc(x.width||'')+'"></div></div>'+
+      '<div class="row"><div><label>Thickness (mm)</label><input id="ai-t" inputmode="decimal" value="'+esc(x.thickness||'')+'"></div><div><label>Facing</label><select id="ai-fac">'+o(r.facings,x.facing)+'</select></div></div>'+
+      '<div class="row"><div><label>Faces</label><select id="ai-faces"><option></option><option'+(x.faces==='1'?' selected':'')+'>1</option><option'+(x.faces==='2'?' selected':'')+'>2</option></select></div>'+
+      '<div><label>Supplier</label><select id="ai-sup">'+o(r.suppliers,x.supplier)+'</select></div></div>'+
+      '<label>Minimum level <span class="mut">(leave empty = automatic'+(it&&it.minAuto?', now '+esc(it.minAuto):'')+')</span></label><input id="ai-min" inputmode="decimal" value="'+esc(x.minManual||'')+'">'+
+      '<label class="chk"><input type="checkbox" id="ai-lot"'+(x.lot?' checked':'')+(locked?' disabled':'')+'> Track lots (every movement needs a lot number)</label>'+
+      '<label class="chk"><input type="checkbox" id="ai-pc"'+(x.piece?' checked':'')+(locked?' disabled':'')+'> Track single pieces (offcuts with a label)</label>'+
+      (locked?'<p class="mut" style="margin:0">Lot / piece tracking is locked because this item already has movements.</p>':'')+
+      '<button class="btn" id="ai-go">'+(it?'Save changes':'Add item')+'</button><button class="btn gh" onclick="closeModal()">Cancel</button>';
     $('#ai-go').onclick=function(){
       var b=this; b.disabled=true;
-      call('apiAddItem', T, {code:$('#ai-code').value, category:$('#ai-cat').value, manualName:$('#ai-name').value, material:$('#ai-mat').value,
+      var p={code:$('#ai-code').value, category:$('#ai-cat').value, manualName:$('#ai-name').value, material:$('#ai-mat').value,
         colorCode:$('#ai-col').value, length:$('#ai-l').value, width:$('#ai-w').value, thickness:$('#ai-t').value, facing:$('#ai-fac').value,
-        faces:$('#ai-faces').value, supplier:$('#ai-sup').value, minManual:$('#ai-min').value, lot:$('#ai-lot').checked, piece:$('#ai-pc').checked})
-      .then(function(x){ b.disabled=false; if(expired(x)) return; if(!x.ok){ toast(x.msg,'err'); return; } closeModal(); toast(x.msg,'ok'); refresh(false); })
+        faces:$('#ai-faces').value, supplier:$('#ai-sup').value, minManual:$('#ai-min').value, lot:$('#ai-lot').checked, piece:$('#ai-pc').checked};
+      call(it?'apiUpdateItem':'apiAddItem', T, p)
+      .then(function(y){ b.disabled=false; if(expired(y)) return; if(!y.ok){ toast(y.msg,'err'); return; }
+        closeModal(); toast(y.msg,'ok'); ITEMROWS=null; refresh(false); if(!$('#v-items').classList.contains('hide')) loadItems(true); })
       .catch(function(){ b.disabled=false; toast('Connection problem','err'); });
     };
   }).catch(function(){ closeModal(); toast('Connection problem','err'); });
-};
+}
 
 /* ===================== ORDERS ===================== */
 var OTAB='wo';
