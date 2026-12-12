@@ -160,6 +160,12 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
 #qr-reader{width:100%;border-radius:12px;overflow:hidden}
 .lst div{padding:10px 0;border-top:1px solid var(--bd)}
 .lst div:first-child{border-top:none}
+.itbl td{vertical-align:middle;padding:10px 12px} .itbl th{padding:11px 12px}
+.itbl td.nm{white-space:normal;min-width:220px;font-weight:600}
+.itbl td.neg{color:var(--bad)}
+.itbl .act{padding:6px 12px}
+.itbl a.hl-n{color:var(--tx);cursor:pointer;text-decoration:none}
+.itbl a.hl-n:hover{color:var(--p2);text-decoration:underline}
 /* to-order selection */
 .ocard.pick{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
 .ocard.pick>input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--p2);cursor:pointer}
@@ -1073,16 +1079,15 @@ function drawItems(){
     if(ICAT && x.category!==ICAT) return false;
     return !q || [x.code,x.name,x.supplier,x.category,x.color].join(' ').toLowerCase().indexOf(q)>=0; });
   var edit=can('ITEMS');
-  $('#i-list').innerHTML=rows.map(function(x){ var st=itemStock(x.code);
-    var min=x.minManual!==''?x.minManual:x.minAuto;
-    return '<div class="ocard icard" data-code="'+esc(x.code)+'"><div class="hd"><span class="pill">'+esc(x.code)+'</span><b>'+esc(x.name||x.manualName||'(no name)')+'</b>'+
-      (x.lot?'<span class="pill p-w">Lots</span>':'')+(x.piece?'<span class="pill p-w">Pieces</span>':'')+
-      '<span style="margin-left:auto" class="num">'+fmt(st)+' <span class="mut">'+esc(x.unit)+'</span></span></div>'+
-      '<div class="mut" style="margin-top:4px">'+esc([x.category, x.supplier, x.color].filter(String).join(' · '))+
-      (min!==''&&min!=null?' · minimum '+esc(min)+(x.minManual!==''?' (manual)':''):'')+' · '+x.moves+' movement(s)</div>'+
-      (edit?'<div class="bt"><button class="act" data-e="'+esc(x.code)+'">Edit</button><button class="act" data-h="'+esc(x.code)+'">History</button></div>':
-             '<div class="bt"><button class="act" data-h="'+esc(x.code)+'">History</button></div>')+'</div>';
-  }).join('') || '<div class="empty">No items match</div>';
+  $('#i-list').innerHTML=rows.length?'<div class="card" style="padding:0;overflow:hidden"><div class="tw" style="margin:0"><table class="itbl">'+
+    '<tr><th>Code</th><th>Item name</th><th>Category</th><th>Supplier</th><th class="num">Stock</th><th class="num">Min</th><th></th></tr>'+
+    rows.map(function(x){ var st=itemStock(x.code), min=x.minManual!==''?x.minManual:x.minAuto;
+      return '<tr><td><b>'+esc(x.code)+'</b></td><td class="nm"><a class="hl-n" data-h="'+esc(x.code)+'" title="Show movements">'+esc(x.name||x.manualName||'(no name)')+'</a>'+
+        (x.lot?' <span class="pill p-w">Lots</span>':'')+(x.piece?' <span class="pill p-w">Pieces</span>':'')+'</td>'+
+        '<td>'+esc(x.category)+'</td><td>'+esc(x.supplier)+'</td>'+
+        '<td class="num'+(st<0?' neg':'')+'">'+fmt(st)+' <span class="mut">'+esc(x.unit)+'</span></td><td class="num">'+esc(min==null?'':min)+'</td>'+
+        '<td style="text-align:right">'+(edit?'<button class="act" data-e="'+esc(x.code)+'">Edit</button>':'')+'</td></tr>';
+    }).join('')+'</table></div></div>' : '<div class="empty">No items match</div>';
   $$('#i-list [data-e]').forEach(function(b){ b.onclick=function(){ itemForm(ITEMROWS.filter(function(x){ return x.code===b.dataset.e; })[0]); }; });
   $$('#i-list [data-h]').forEach(function(b){ b.onclick=function(){ openItem(b.dataset.h); }; });
 }
