@@ -160,6 +160,16 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
 #qr-reader{width:100%;border-radius:12px;overflow:hidden}
 .lst div{padding:10px 0;border-top:1px solid var(--bd)}
 .lst div:first-child{border-top:none}
+/* to-order selection */
+.ocard.pick{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.ocard.pick>input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--p2);cursor:pointer}
+.ocard.pick>div{flex:1;min-width:0}
+.ocard.pick.on{border-color:var(--p2);background:var(--pl)}
+.selbar{position:sticky;bottom:84px;display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--card);
+  border:1px solid var(--p2);border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 8px 26px rgba(0,0,0,.3);font-weight:700;margin-top:10px}
+.selbar .btn{background:var(--p);color:#fff}
+.rcv-l{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.rcv-l>div{flex:1;min-width:200px}
 /* home */
 .hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
 .hero>div:first-child{flex:1 1 220px}
@@ -374,8 +384,13 @@ td.dp{color:var(--ok)} td.dm{color:var(--bad)}
       <div id="o-po" class="hide">
         <button class="btn gh hide" id="po-new" style="margin-top:0;margin-bottom:12px">+ New purchase order</button>
         <div id="po-list"></div>
+        <label class="chk"><input type="checkbox" id="po-rcv"> Show received orders</label>
+        <div id="po-rcv-list"></div>
       </div>
-      <div id="o-reo" class="hide"><div id="reo-list"></div></div>
+      <div id="o-reo" class="hide">
+        <div id="reo-list"></div>
+        <div id="reo-bar" class="selbar hide"><span id="reo-n"></span><button class="btn sm" id="reo-po">Create purchase order</button></div>
+      </div>
     </section>
 
     <!-- REPORTS -->
@@ -1110,13 +1125,14 @@ function linesEditor(){
   return '<label>Material list <span class="mut">(from the factory)</span></label><div id="le-rows"></div>'+
     '<input id="le-q" placeholder="Add material — type code or name…" autocomplete="off"><div id="le-res" class="sr hide"></div>';
 }
-function bindLines(){
-  var rows=[];
+function bindLines(init){
+  var rows=(init||[]).filter(function(r){ return ITEMS[r.code]; }).map(function(r){ return {code:r.code, qty:r.qty}; });
   function draw(){ $('#le-rows').innerHTML=rows.map(function(r,i){ var it=ITEMS[r.code];
     return '<div class="ln"><div>'+esc(it.name)+' <span class="mut">'+esc(it.unit)+'</span></div><input inputmode="decimal" data-i="'+i+'" value="'+esc(r.qty)+'" placeholder="Qty"><span class="x" data-x="'+i+'">✕</span></div>'; }).join('');
     $$('#le-rows input').forEach(function(x){ x.oninput=function(){ rows[Number(x.dataset.i)].qty=x.value; }; });
     $$('#le-rows [data-x]').forEach(function(x){ x.onclick=function(){ rows.splice(Number(x.dataset.x),1); draw(); }; }); }
   bindSearch($('#le-q'), $('#le-res'), function(code){ if(rows.some(function(r){ return r.code===code; })){ toast('Already on the list','err'); return; } rows.push({code:code, qty:''}); draw(); });
+  draw();
   return function(){ return rows; };
 }
 function woForm(w){
@@ -1139,18 +1155,39 @@ function woForm(w){
 }
 
 /* new PO */
-$('#po-new').onclick=function(){
-  modal('<h3>New purchase order</h3><p class="mut" style="margin:0">One line per item. Receiving is done later with "Receive from supplier".</p>'+
+$('#po-new').onclick=function(){ poForm(); };
+function poForm(init, note){
+  modal('<h3>New purchase order</h3><p class="mut" style="margin:0">One line per item. Check the quantities, then create. Receiving is done later with "Receive from supplier".</p>'+
     linesEditor()+'<label>Notes</label><input id="pf-notes"><button class="btn" id="pf-go">Create order</button><button class="btn gh" onclick="closeModal()">Cancel</button>');
   $('#mdl-box label').textContent='Items to order';
-  var getRows=bindLines();
+  if(note) $('#pf-notes').value=note;
+  var getRows=bindLines(init);
   $('#pf-go').onclick=function(){
     var b=this; b.disabled=true;
     call('apiCreatePO', T, {lines:getRows(), notes:$('#pf-notes').value}).then(function(r){ b.disabled=false; if(expired(r)) return;
-      if(!r.ok){ toast(r.msg,'err'); return; } closeModal(); toast(r.msg,'ok'); refresh(false); })
+      if(!r.ok){ toast(r.msg,'err'); return; } closeModal(); toast(r.msg,'ok'); PICK={}; refresh(false); })
       .catch(function(){ b.disabled=false; toast('Connection problem','err'); });
   };
-};
+}
+
+/* received purchase orders (read from the sheet; QTY RECEIVED and ARRIVAL DATE come from the ledger) */
+$('#po-rcv').onchange=function(){ if(this.checked) loadReceivedPOs(); else $('#po-rcv-list').innerHTML=''; };
+function loadReceivedPOs(){
+  $('#po-rcv-list').innerHTML='<div class="load">Loading…</div>';
+  getTable('PURCHASE ORDERS').then(function(t){
+    var by={};
+    t.rows.forEach(function(r){ var id=t.get(r,'PO ID'); if(!id || !t.get(r,'ITEM CODE')) return;
+      if(t.get(r,'STATUS').toUpperCase()!=='RECEIVED') return; (by[id]=by[id]||[]).push(r); });
+    $('#po-rcv-list').innerHTML=Object.keys(by).sort().reverse().map(function(id){ var ls=by[id];
+      return '<div class="ocard"><div class="hd"><b>'+esc(id)+'</b>'+stPill('Received')+'<span class="mut">ordered '+esc(t.get(ls[0],'ORDER DATE'))+'</span></div>'+
+        ls.map(function(r){ var lt=t.get(r,'LEAD TIME (ACTUAL)');
+          return '<div class="rcv-l"><div><b>'+esc(t.get(r,'ITEM NAME'))+'</b><br><span class="mut">'+esc(t.get(r,'QTY RECEIVED'))+' / '+esc(t.get(r,'QTY ORDERED'))+' '+
+            esc(t.get(r,'UNIT'))+' · '+esc(t.get(r,'SUPPLIER'))+' · arrived '+esc(t.get(r,'ARRIVAL DATE'))+
+            (lt!==''&&!isNaN(Number(lt))?' · took '+Math.round(Number(lt))+' day(s)':'')+'</span></div></div>'; }).join('')+
+        (t.get(ls[0],'NOTES')?'<div class="mut" style="margin-top:6px">'+esc(t.get(ls[0],'NOTES'))+'</div>':'')+'</div>';
+    }).join('') || '<div class="empty">No received orders yet</div>';
+  }).catch(function(e){ $('#po-rcv-list').innerHTML=''; toast(e.message||'Connection problem','err'); });
+}
 
 /* reorder */
 function loadReorder(){
@@ -1159,24 +1196,53 @@ function loadReorder(){
     var t=res[0];
     var rows=t.rows.filter(function(r){ var s=t.get(r,'STATUS').toUpperCase(); return s && s!=='OK'; });
     var onOrder={}; DATA.pos.forEach(function(l){ onOrder[l.code]=(onOrder[l.code]||0)+l.remaining; });
-    var wn=woNeeds()||{}, seen={}, html=[];
+    var wn=woNeeds()||{}, seen={}, html=[], canPO=can('PO');
+    REO={};
+    function card(code, qty, why, body){
+      REO[code]={qty:qty, why:why};
+      return '<div class="ocard'+(canPO?' pick':'')+(PICK[code]?' on':'')+'" data-code="'+esc(code)+'">'+
+        (canPO?'<input type="checkbox"'+(PICK[code]?' checked':'')+'>':'')+'<div>'+body+'</div></div>';
+    }
     /* 1. short for open work orders */
     Object.keys(wn).forEach(function(c){ var d=wn[c]; seen[c]=1;
       var low=rows.filter(function(r){ return t.get(r,'ITEM CODE')===c; })[0];
-      html.push('<div class="ocard"><div class="hd"><b>'+esc(d.name||(ITEMS[c]&&ITEMS[c].name)||c)+'</b>'+
+      html.push(card(c, Math.max(0,d.need), 'for '+d.wos.map(function(x){ return x.split(' ')[0]; }).join(', '),
+        '<div class="hd"><b>'+esc(d.name||(ITEMS[c]&&ITEMS[c].name)||c)+'</b>'+
         (d.need>0?'<span class="pill p-bad">Short for work orders</span>':'<span class="pill p-ok">Covered by open POs</span>')+
         (low?' '+stPill(t.get(low,'STATUS')):'')+'</div>'+
         '<div>Buy <b>'+fmt(Math.max(0,d.need))+' '+esc(d.unit)+'</b> · orders need '+fmt(d.qty)+' · in stock '+fmt(d.stock)+
         (d.onOrder?' · already on order '+fmt(d.onOrder):'')+'</div>'+
-        '<div class="mut">For '+esc(d.wos.join(', '))+(ITEMS[c]&&ITEMS[c].supplier?' · '+esc(ITEMS[c].supplier):'')+'</div></div>'); });
+        '<div class="mut">For '+esc(d.wos.join(', '))+(ITEMS[c]&&ITEMS[c].supplier?' · '+esc(ITEMS[c].supplier):'')+'</div>')); });
     /* 2. below minimum level */
     rows.forEach(function(r){ var code=t.get(r,'ITEM CODE'); if(seen[code]) return;
-      html.push('<div class="ocard"><div class="hd"><b>'+esc(t.get(r,'ITEM NAME'))+'</b><span class="pill p-w">Below minimum</span> '+stPill(t.get(r,'STATUS'))+'</div>'+
+      var sug=Math.max(0, n(t.get(r,'SUGGESTED QTY (APPROX.)'))-(onOrder[code]||0));
+      html.push(card(code, sug, 'below minimum',
+        '<div class="hd"><b>'+esc(t.get(r,'ITEM NAME'))+'</b><span class="pill p-w">Below minimum</span> '+stPill(t.get(r,'STATUS'))+'</div>'+
         '<div>Stock '+esc(t.get(r,'BALANCE'))+' · minimum '+esc(t.get(r,'MIN LEVEL'))+' · cover '+esc(t.get(r,'DAYS OF COVER'))+' days</div>'+
-        '<div class="mut">Suggested '+esc(t.get(r,'SUGGESTED QTY (APPROX.)'))+' · '+esc(t.get(r,'SUPPLIER'))+(onOrder[code]?' · <b>'+fmt(onOrder[code])+' already on order</b>':'')+'</div></div>'); });
-    $('#reo-list').innerHTML=html.join('') || '<div class="empty">Nothing needs ordering</div>';
+        '<div class="mut">Suggested '+esc(t.get(r,'SUGGESTED QTY (APPROX.)'))+' · '+esc(t.get(r,'SUPPLIER'))+(onOrder[code]?' · <b>'+fmt(onOrder[code])+' already on order</b>':'')+'</div>')); });
+    Object.keys(PICK).forEach(function(c){ if(!REO[c]) delete PICK[c]; });
+    $('#reo-list').innerHTML=(html.length&&canPO?'<p class="mut" style="margin:0 0 10px">Tick the items you want to buy, then tap <b>Create purchase order</b>.</p>':'')+
+      (html.join('') || '<div class="empty">Nothing needs ordering</div>');
+    $$('#reo-list .ocard.pick').forEach(function(el){ el.onclick=function(e){
+      var c=el.dataset.code, box=el.querySelector('input');
+      if(e.target!==box) box.checked=!box.checked;
+      if(box.checked) PICK[c]=1; else delete PICK[c];
+      el.classList.toggle('on', box.checked); drawPickBar(); }; });
+    drawPickBar();
   }).catch(function(e){ $('#reo-list').innerHTML=''; toast(e.message||'Connection problem','err'); });
 }
+var PICK={}, REO={};
+function drawPickBar(){
+  var k=Object.keys(PICK).length;
+  $('#reo-bar').classList.toggle('hide', !k);
+  $('#reo-n').textContent=k+' item'+(k===1?'':'s')+' selected';
+}
+$('#reo-po').onclick=function(){
+  var codes=Object.keys(PICK); if(!codes.length) return;
+  var why={}; codes.forEach(function(c){ why[REO[c].why]=1; });
+  var b=$('#o-tabs button[data-o="po"]'); if(b) b.click();
+  poForm(codes.map(function(c){ return {code:c, qty:REO[c].qty?fmt(REO[c].qty):''}; }), 'From To-order list: '+Object.keys(why).join('; '));
+};
 
 /* ===================== REPORTS ===================== */
 var TCACHE={};
