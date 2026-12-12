@@ -641,7 +641,7 @@ var KPI_ALERT = {
   'حركات ناقصة البيانات':'movement(s) with missing data'
 };
 function kpi(label){ var k=(DATA.kpis||[]).filter(function(x){ return x.label===label; })[0]; return k?k.value:''; }
-var KPI_ICON = ['▤','⏰','🛒','⛔'], KPI_GO = ['ord','ord','stock','stock'];
+var KPI_ICON = ['▤','⏰','🛒','⛔'], KPI_GO = ['ord','ord','ord','stock'];
 var PSEUDO = {SUPPLIER:1, PRODUCTION:1, CUSTOMER:1, ADJUSTMENT:1};
 function niceDate(s){
   if(!s) return '';
@@ -663,10 +663,13 @@ function drawHome(){
     if(b.dataset.g){ go(b.dataset.g); return; }
     closeForm(); go('rec'); openTask(Number(b.dataset.t)); }; });
 
+  var wn=woNeeds(), wnc=wn?Object.keys(wn).filter(function(c){ return wn[c].need>0; }).length:0;
   $('#h-kpis').innerHTML=KPI_MAIN.map(function(x,i){ var v=kpi(x.k);
+    if(x.k==='أصناف مطلوب شراءها' && wnc) v=String(n(v)+wnc);
     return '<div class="kpi click '+(n(v)>0?x.c:'')+'" data-g="'+KPI_GO[i]+'"><div class="kic">'+KPI_ICON[i]+'</div><div><div class="n">'+
       esc(v===''?'—':v)+'</div><div class="l">'+x.l+'</div></div></div>'; }).join('');
-  $$('#h-kpis .kpi').forEach(function(el){ el.onclick=function(){ go(el.dataset.g); }; });
+  $$('#h-kpis .kpi').forEach(function(el,i){ el.onclick=function(){ go(el.dataset.g);
+    if(i===2){ var b=$('#o-tabs button[data-o="reo"]'); if(b) b.click(); } }; });
 
   var al=[];
   Object.keys(KPI_ALERT).forEach(function(k){ var v=n(kpi(k));
@@ -877,7 +880,29 @@ function loadBal(){
     if(!r || !r.ok) return; BAL=r.rows;
     try{ localStorage.setItem('fk2_bal', JSON.stringify(BAL)); }catch(e){}
     drawStock(); if(FORM.item) drawForm();
+    if(DATA) drawHome();
   }).catch(function(){});
+}
+
+/* What to buy for open work orders:
+   need = what open orders still have to issue − usable stock (every real place except WASTE) − what is already on order */
+function woNeeds(){
+  if(!DATA || !BAL || !BAL.length) return null;
+  var stock={}, dem={}, onOrder={};
+  BAL.forEach(function(b){ if(b.loc==='WASTE') return; stock[b.code]=(stock[b.code]||0)+n(b.balance); });
+  (DATA.pos||[]).forEach(function(l){ onOrder[l.code]=(onOrder[l.code]||0)+n(l.remaining); });
+  (DATA.wos||[]).forEach(function(w){
+    if(/completed|cancel/i.test(w.status)) return;
+    (w.lines||[]).forEach(function(l){ var r=n(l.remaining); if(r<=0) return;
+      var d=dem[l.code]||(dem[l.code]={code:l.code, name:l.name, unit:l.unit, qty:0, wos:[]});
+      d.qty+=r; d.wos.push(w.id+' ('+fmt(r)+')'); });
+  });
+  var out={};
+  Object.keys(dem).forEach(function(c){ var d=dem[c];
+    d.stock=Math.max(0,stock[c]||0); d.onOrder=onOrder[c]||0;
+    d.need=Math.round((d.qty-d.stock-d.onOrder)*1000)/1000;
+    if(d.qty-d.stock>0) out[c]=d; });
+  return out;
 }
 function balOf(code, loc){ var s=0; BAL.forEach(function(b){ if(b.code===code && b.loc===loc) s+=b.balance; }); return s+queuedDelta(code, loc); }
 function lotsOf(code, loc){ return BAL.filter(function(b){ return b.code===code && b.loc===loc && b.balance!==0; }).map(function(b){ return {lot:b.lot, qty:b.balance}; }); }
@@ -1130,14 +1155,26 @@ $('#po-new').onclick=function(){
 /* reorder */
 function loadReorder(){
   $('#reo-list').innerHTML='<div class="load">Loading…</div>';
-  getTable('REORDER').then(function(t){
+  Promise.all([getTable('REORDER'), BAL&&BAL.length?Promise.resolve():loadBal()]).then(function(res){
+    var t=res[0];
     var rows=t.rows.filter(function(r){ var s=t.get(r,'STATUS').toUpperCase(); return s && s!=='OK'; });
     var onOrder={}; DATA.pos.forEach(function(l){ onOrder[l.code]=(onOrder[l.code]||0)+l.remaining; });
-    $('#reo-list').innerHTML=rows.map(function(r){ var code=t.get(r,'ITEM CODE');
-      return '<div class="ocard"><div class="hd"><b>'+esc(t.get(r,'ITEM NAME'))+'</b>'+stPill(t.get(r,'STATUS'))+'</div>'+
+    var wn=woNeeds()||{}, seen={}, html=[];
+    /* 1. short for open work orders */
+    Object.keys(wn).forEach(function(c){ var d=wn[c]; seen[c]=1;
+      var low=rows.filter(function(r){ return t.get(r,'ITEM CODE')===c; })[0];
+      html.push('<div class="ocard"><div class="hd"><b>'+esc(d.name||(ITEMS[c]&&ITEMS[c].name)||c)+'</b>'+
+        (d.need>0?'<span class="pill p-bad">Short for work orders</span>':'<span class="pill p-ok">Covered by open POs</span>')+
+        (low?' '+stPill(t.get(low,'STATUS')):'')+'</div>'+
+        '<div>Buy <b>'+fmt(Math.max(0,d.need))+' '+esc(d.unit)+'</b> · orders need '+fmt(d.qty)+' · in stock '+fmt(d.stock)+
+        (d.onOrder?' · already on order '+fmt(d.onOrder):'')+'</div>'+
+        '<div class="mut">For '+esc(d.wos.join(', '))+(ITEMS[c]&&ITEMS[c].supplier?' · '+esc(ITEMS[c].supplier):'')+'</div></div>'); });
+    /* 2. below minimum level */
+    rows.forEach(function(r){ var code=t.get(r,'ITEM CODE'); if(seen[code]) return;
+      html.push('<div class="ocard"><div class="hd"><b>'+esc(t.get(r,'ITEM NAME'))+'</b><span class="pill p-w">Below minimum</span> '+stPill(t.get(r,'STATUS'))+'</div>'+
         '<div>Stock '+esc(t.get(r,'BALANCE'))+' · minimum '+esc(t.get(r,'MIN LEVEL'))+' · cover '+esc(t.get(r,'DAYS OF COVER'))+' days</div>'+
-        '<div class="mut">Suggested '+esc(t.get(r,'SUGGESTED QTY (APPROX.)'))+' · '+esc(t.get(r,'SUPPLIER'))+(onOrder[code]?' · <b>'+fmt(onOrder[code])+' already on order</b>':'')+'</div></div>'; }).join('')
-      || '<div class="empty">Nothing needs ordering</div>';
+        '<div class="mut">Suggested '+esc(t.get(r,'SUGGESTED QTY (APPROX.)'))+' · '+esc(t.get(r,'SUPPLIER'))+(onOrder[code]?' · <b>'+fmt(onOrder[code])+' already on order</b>':'')+'</div></div>'); });
+    $('#reo-list').innerHTML=html.join('') || '<div class="empty">Nothing needs ordering</div>';
   }).catch(function(e){ $('#reo-list').innerHTML=''; toast(e.message||'Connection problem','err'); });
 }
 
